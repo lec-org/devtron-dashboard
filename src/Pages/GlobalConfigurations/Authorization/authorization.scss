@@ -70,12 +70,12 @@
     &__row,
     &__header {
         display: grid;
-        grid-template-columns: 40px 250px minmax(150px, auto) 52px;
+        grid-template-columns: 40px 220px minmax(220px, 1.4fr) minmax(140px, 1fr) 52px;
         column-gap: 16px;
         align-items: center;
 
         &--with-status {
-            grid-template-columns: 40px 250px 200px 150px minmax(200px, auto) 52px;
+            grid-template-columns: 40px 220px minmax(220px, 1.4fr) 200px 150px minmax(200px, auto) 52px;
         }
     }
 
@@ -85,6 +85,58 @@
 
     &__row {
         grid-template-rows: 44px;
+    }
+
+    &__avatar {
+        width: 24px;
+        height: 24px;
+        min-width: 24px;
+        border-radius: 50%;
+        object-fit: cover;
+        display: block;
+    }
+
+    &__role-badges {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        min-width: 0;
+    }
+
+    &__role-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 8px;
+        border-radius: 4px;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 18px;
+        white-space: nowrap;
+
+        &--devtron-super {
+            background-color: var(--B100, #e5f2ff);
+            color: var(--B500, #0066cc);
+            border: 1px solid var(--B200, #b3d7ff);
+        }
+
+        &--devtron-normal {
+            background-color: var(--N100, #f1f3f5);
+            color: var(--N700, #4a5568);
+            border: 1px solid var(--N200, #e2e8f0);
+        }
+
+        &--sso-lead {
+            background-color: var(--Y100, #fff8e1);
+            color: var(--Y700, #9a6700);
+            border: 1px solid var(--Y300, #f6d365);
+        }
+
+        &--sso-member {
+            background-color: var(--G100, #e6f7ed);
+            color: var(--G700, #1b7a46);
+            border: 1px solid var(--G200, #b7ebc9);
+        }
     }
 }
 

@@ -112,9 +112,11 @@ const App = () => {
     async function validation() {
         try {
             const {
-                result: { emailId: email },
+                result: { emailId: email, displayName, avatarUrl },
             } = await validateToken()
-            setEmail(email)
+            // 同步当前登录成员的 LecSSO 头像与姓名给顶部个人菜单展示；非 LecSSO 账号自动清空头像缓存。
+            ;(window as unknown as { __LEC_USER_AVATAR__?: string }).__LEC_USER_AVATAR__ = avatarUrl || ''
+            setEmail(displayName || email)
             defaultRedirection()
         } catch (err: any) {
             // push to login without breaking search

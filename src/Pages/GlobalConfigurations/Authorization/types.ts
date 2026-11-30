@@ -135,6 +135,10 @@ export interface UserDto
      */
     email_id: string
     displayName?: string
+    /** LecSSO 公开头像地址，仅用于展示 */
+    avatarUrl?: string
+    /** LecSSO 组织角色名，仅用于展示，不与 Devtron RBAC 权限互通 */
+    ssoRoles?: string[]
     /**
      * Status of the user
      *

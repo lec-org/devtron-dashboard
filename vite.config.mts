@@ -29,6 +29,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 // import { ViteImageOptimizer } from 'vite-plugin-image-optimizer'
 import { compression, defineAlgorithm } from 'vite-plugin-compression2'
 import chineseCopy from './scripts/chinese-copy-plugin.mjs'
+import lecProfileAvatar from './scripts/lec-profile-avatar-plugin.mjs'
 
 const WRONG_CODE = `import { bpfrpt_proptype_WindowScroller } from "../WindowScroller.js";`
 const TARGET_URL = 'https://preview.devtron.ai/'
@@ -185,6 +186,7 @@ export default defineConfig(({ mode }) => {
             assetsInlineLimit: 0,
         },
         plugins: [
+            lecProfileAvatar(),
             chineseCopy(),
             // @TODO: Check if we can remove the config object inside the react plugin
             react({

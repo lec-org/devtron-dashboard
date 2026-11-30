@@ -7,6 +7,8 @@ export interface LecMember {
     account: string
     name: string
     username: string
+    avatar?: string
+    organizationRoles?: string[]
 }
 
 export interface LecMembersResponse {

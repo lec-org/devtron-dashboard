@@ -7216,5 +7216,6 @@
   "⚠ JsonText True False Null Number String } { Object Property PropertyName : , ] [ Array": "⚠ JsonText True False Null 数字字符串 } { 对象属性 PropertyName : , ] [ Array",
   "📙 Need Help?": "📙需要帮助吗？",
   "📙 Need help?": "📙 需要帮助吗？",
-  "📙 Need help?&nbsp;": "📙 需要帮助吗？&nbsp;"
+  "📙 Need help?&nbsp;": "📙 需要帮助吗？&nbsp;",
+  "拥有 Devtron 全部项目、环境与权限管理能力（由 Devtron RBAC 独立授予）": "拥有 Devtron 全部项目、环境与权限管理能力（由 Devtron RBAC 独立授予）"
 }

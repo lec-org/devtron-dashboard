@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Tippy from '@tippyjs/react'
 import moment from 'moment'
@@ -50,10 +50,36 @@ import { UserPermissionRowProps } from './types'
 const StatusCell = importComponentFromFELibrary('StatusCell', null, 'function')
 const UserGroupCell = importComponentFromFELibrary('UserGroupCell', null, 'function')
 
+/** LecSSO 组织角色中文映射，仅用于区分展示，不与 Devtron 权限互通。 */
+const SSO_ROLE_META: Record<string, { label: string; isLead: boolean; priority: number }> = {
+    captain: { label: '队长', isLead: true, priority: 1 },
+    'lec-captain': { label: '队长', isLead: true, priority: 1 },
+    'senior-captain': { label: '资深队长', isLead: true, priority: 2 },
+    admin: { label: '组织管理', isLead: true, priority: 3 },
+    member: { label: '成员', isLead: false, priority: 10 },
+}
+
+/** 归整 LecSSO 组织角色徽标：存在高阶角色时隐藏冗余基础「成员」标签，完整角色在悬停提示中展示。 */
+const getDisplaySsoRoles = (roles?: string[]) => {
+    if (!roles?.length) return []
+    const normalized = Array.from(new Set(roles.map((role) => role.trim()).filter(Boolean)))
+    const hasElevatedRole = normalized.some((role) => role !== 'member')
+    const visible = hasElevatedRole ? normalized.filter((role) => role !== 'member') : normalized
+    return visible
+        .map((role) => {
+            const meta = SSO_ROLE_META[role] ?? { label: role, isLead: false, priority: 5 }
+            return { key: role, label: `SSO · ${meta.label}`, isLead: meta.isLead, priority: meta.priority }
+        })
+        .sort((a, b) => a.priority - b.priority)
+}
+
 const UserPermissionRow = ({
     id,
     emailId,
     displayName,
+    avatarUrl,
+    superAdmin,
+    ssoRoles,
     lastLoginTime,
     userStatus,
     timeToLive,
@@ -67,9 +93,19 @@ const UserPermissionRow = ({
 }: UserPermissionRowProps) => {
     const isAdminOrSystemUser = getIsAdminOrSystemUser(emailId)
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
+    const [isAvatarBroken, setIsAvatarBroken] = useState(false)
     const { handleBulkSelection, isBulkSelectionApplied } = useAuthorizationBulkSelection()
 
+    useEffect(() => {
+        setIsAvatarBroken(false)
+    }, [avatarUrl])
+
     const _showCheckbox = showCheckbox || isChecked
+    const resolvedLabel = (isAdminOrSystemUser ? emailId : displayName || emailId).trim()
+    const avatarInitial = Array.from(resolvedLabel)[0] || '?'
+    const showAvatarImage = !isAdminOrSystemUser && !!avatarUrl && !isAvatarBroken
+    const isDevtronSuperAdmin = superAdmin || emailId === 'admin'
+    const displaySsoRoles = getDisplaySsoRoles(ssoRoles)
 
     const toggleDeleteModal = () => {
         setIsDeleteModalOpen(!isDeleteModalOpen)
@@ -88,6 +124,42 @@ const UserPermissionRow = ({
 
     const handleChecked = () => toggleChecked(id)
 
+    const renderDevtronRoleBadge = () => {
+        if (isDevtronSuperAdmin) {
+            return (
+                <Tippy
+                    content="拥有 Devtron 全部项目、环境与权限管理能力（由 Devtron RBAC 独立授予）"
+                    className="default-tt"
+                    placement="top"
+                    arrow={false}
+                >
+                    <span className="user-permission__role-badge user-permission__role-badge--devtron-super">
+                        Devtron 超管
+                    </span>
+                </Tippy>
+            )
+        }
+        if (isAdminOrSystemUser) {
+            return (
+                <span className="user-permission__role-badge user-permission__role-badge--devtron-normal">
+                    系统内置
+                </span>
+            )
+        }
+        return (
+            <Tippy
+                content="按项目/环境或权限组精细授权，点击成员名称查看具体权限"
+                className="default-tt"
+                placement="top"
+                arrow={false}
+            >
+                <span className="user-permission__role-badge user-permission__role-badge--devtron-normal">
+                    Devtron 成员
+                </span>
+            </Tippy>
+        )
+    }
+
     return (
         <>
             {/* dc__visible-hover is required for status cell and checkbox */}
@@ -100,18 +172,26 @@ const UserPermissionRow = ({
             >
                 {/* Note: no checkbox for admin/system */}
                 <div className="flex dc__content-start">
-                    {(!_showCheckbox || isAdminOrSystemUser) && (
-                        <span
-                            className={`icon-dim-20 mw-20 flex dc__border-radius-50-per dc__uppercase cn-0 fw-4 ${
-                                isAdminOrSystemUser ? '' : 'dc__visible-hover--hide-child'
-                            }`}
-                            style={{
-                                backgroundColor: getRandomColor(emailId),
-                            }}
-                        >
-                            {emailId[0]}
-                        </span>
-                    )}
+                    {(!_showCheckbox || isAdminOrSystemUser) &&
+                        (showAvatarImage ? (
+                            <img
+                                src={avatarUrl}
+                                alt={resolvedLabel}
+                                className="user-permission__avatar dc__visible-hover--hide-child"
+                                onError={() => setIsAvatarBroken(true)}
+                            />
+                        ) : (
+                            <span
+                                className={`icon-dim-24 mw-24 flex dc__border-radius-50-per dc__uppercase cn-0 fw-5 fs-12 ${
+                                    isAdminOrSystemUser ? '' : 'dc__visible-hover--hide-child'
+                                }`}
+                                style={{
+                                    backgroundColor: getRandomColor(resolvedLabel),
+                                }}
+                            >
+                                {avatarInitial}
+                            </span>
+                        ))}
                     {!isAdminOrSystemUser && (
                         <Checkbox
                             isChecked={isChecked}
@@ -142,6 +222,28 @@ const UserPermissionRow = ({
                         </Link>
                     </span>
                 )}
+                <div className="user-permission__role-badges">
+                    {renderDevtronRoleBadge()}
+                    {displaySsoRoles.map((role) => (
+                        <Tippy
+                            key={role.key}
+                            content={`LecSSO 组织身份（${ssoRoles.join(', ')}），仅作展示，不与 Devtron 权限互通`}
+                            className="default-tt"
+                            placement="top"
+                            arrow={false}
+                        >
+                            <span
+                                className={`user-permission__role-badge ${
+                                    role.isLead
+                                        ? 'user-permission__role-badge--sso-lead'
+                                        : 'user-permission__role-badge--sso-member'
+                                }`}
+                            >
+                                {role.label}
+                            </span>
+                        </Tippy>
+                    ))}
+                </div>
                 {showStatus && <UserGroupCell userGroups={userGroups} />}
                 <ConditionalWrap
                     condition={lastLoginTime !== LAST_LOGIN_TIME_NULL_STATE}
@@ -207,7 +309,11 @@ const UserPermissionRow = ({
                 )}
             </div>
             {isDeleteModalOpen && (
-                <DeleteUserPermission title={emailId} onDelete={onDelete} closeConfirmationModal={toggleDeleteModal} />
+                <DeleteUserPermission
+                    title={displayName || emailId}
+                    onDelete={onDelete}
+                    closeConfirmationModal={toggleDeleteModal}
+                />
             )}
         </>
     )

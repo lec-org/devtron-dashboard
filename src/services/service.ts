@@ -374,7 +374,15 @@ export function stopStartApp(AppId, EnvironmentId, RequestType) {
     return post(`app/${ResourceVersionType.alpha1}/stop-start-app`, { AppId, EnvironmentId, RequestType })
 }
 
-export const validateToken = (): Promise<ResponseType<Record<'emailId' | 'isVerified' | 'isSuperAdmin', string>>> => {
+export const validateToken = (): Promise<
+    ResponseType<{
+        emailId: string
+        isVerified: string
+        isSuperAdmin: string
+        displayName?: string
+        avatarUrl?: string
+    }>
+> => {
     return get(`devtron/auth/verify/v2`, { preventAutoLogout: true })
 }
 

@@ -73,12 +73,13 @@ const UserPermissionTable = ({
                     <BulkSelection showPagination={showPagination} />
                 )}
                 <SortableTableHeaderCell
-                    title="Email"
+                    title="成员"
                     triggerSorting={sortByEmail}
                     isSorted={sortBy === UserListSortableKeys.email}
                     sortOrder={sortOrder}
                     disabled={isActionsDisabled}
                 />
+                <SortableTableHeaderCell title="平台与组织角色" isSortable={false} />
                 {showStatus && <SortableTableHeaderCell title="User groups" isSortable={false} />}
                 <SortableTableHeaderCell
                     title="Last Login"
@@ -98,6 +99,7 @@ const UserPermissionTable = ({
                         } pl-20 pr-20`}
                         key={`user-list-${user.id}`}
                     >
+                        <span className="child child-shimmer-loading" />
                         <span className="child child-shimmer-loading" />
                         <span className="child child-shimmer-loading" />
                         {showStatus && <span className="child child-shimmer-loading" />}

@@ -289,7 +289,9 @@ const UserForm = ({ isAddMode }: { isAddMode: boolean }) => {
                         User Permissions
                     </Link>
                     <span className="cn-5">/</span>
-                    <span className="cn-9 fw-6 dc__ellipsis-right">{isAddMode ? 'Add User' : _userData.emailId}</span>
+                    <span className="cn-9 fw-6 dc__ellipsis-right">
+                        {isAddMode ? 'Add User' : _userData.displayName || _userData.emailId}
+                    </span>
                 </div>
                 {(!isAddMode || showStatus) && (
                     <div className="flex dc__content-start dc__gap-12">
@@ -418,7 +420,7 @@ const UserForm = ({ isAddMode }: { isAddMode: boolean }) => {
             </div>
             {deleteConfirmationModal && (
                 <DeleteUserPermission
-                    title={emailState.emails[0]?.value || ''}
+                    title={_userData?.displayName || emailState.emails[0]?.value || ''}
                     onDelete={onDelete}
                     closeConfirmationModal={toggleDeleteConfirmationModal}
                 />

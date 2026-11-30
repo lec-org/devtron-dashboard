@@ -86,6 +86,7 @@ export const LoginForm = ({ loginList }: LoginFormType) => {
                 if (response.result.token) {
                     setLoading(false)
                     const url = getDefaultRedirectionURL()
+                    ;(window as unknown as { __LEC_USER_AVATAR__?: string }).__LEC_USER_AVATAR__ = ''
                     setEmail(data.username)
                     navigate(url)
                     localStorage.setItem('isAdminLogin', 'true')

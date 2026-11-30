@@ -59,3 +59,4 @@ scripts/*
 !scripts/chinese-copy-plugin.mjs
 !scripts/chinese-copy.test.mjs
 !scripts/check-chinese.mjs
+!scripts/lec-profile-avatar-plugin.mjs
