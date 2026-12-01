@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom'
 
 import { getRandomColor, Icon, ROUTER_URLS, SERVER_MODE, useMainContext } from '@devtron-labs/devtron-fe-common-lib'
 
+import DevtronBrandLogo from '@Icons/ic-devtron-brand.svg'
 import TextLogo from '@Icons/ic-nav-devtron.svg'
 
 export const NavigationLogo = () => {
@@ -31,7 +32,8 @@ export const NavigationLogo = () => {
     } else if (SIDEBAR_DT_LOGO) {
         logoContent = <img src={SIDEBAR_DT_LOGO} alt="devtron" className="icon-dim-40" width={40} height={40} />
     } else {
-        logoContent = <Icon name="ic-devtron" color="white" size={28} />
+        // 默认侧栏入口使用乐程定稿版蓝底双链节图标
+        logoContent = <img src={DevtronBrandLogo} alt="devtron" className="icon-dim-28" width={28} height={28} />
     }
 
     return (
@@ -55,7 +57,9 @@ export const NavigationLogoExpanded = () => {
         <div
             className={`flex left dc__gap-8 px-16 border__sidenav-secondary--bottom ${showOrganizationName ? 'pt-14 pb-13' : 'pt-20 pb-19'}`}
         >
-            {showOrganizationName && <Icon name="ic-devtron" color="white" size={28} />}
+            {showOrganizationName && (
+                <img src={DevtronBrandLogo} alt="devtron" className="icon-dim-28" width={28} height={28} />
+            )}
             <img src={TextLogo} alt="devtron" width={76} height={16} />
         </div>
     )

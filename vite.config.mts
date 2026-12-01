@@ -251,13 +251,23 @@ export default defineConfig(({ mode }) => {
                     icons: [
                         {
                             src: 'favicon.ico',
-                            sizes: '64x64 32x32 24x24 16x16',
+                            sizes: '64x64 48x48 32x32 16x16',
                             type: 'image/x-icon',
+                        },
+                        {
+                            src: 'pwa-192x192.png',
+                            sizes: '192x192',
+                            type: 'image/png',
+                        },
+                        {
+                            src: 'pwa-512x512.png',
+                            sizes: '512x512',
+                            type: 'image/png',
                         },
                     ],
                     start_url: '.',
                     display: 'standalone',
-                    theme_color: '#0066cc',
+                    theme_color: '#276AD2',
                     background_color: '#ffffff',
                 },
                 strategies: 'generateSW',

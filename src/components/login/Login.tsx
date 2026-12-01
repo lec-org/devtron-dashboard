@@ -35,6 +35,7 @@ import {
     useAsync,
 } from '@devtron-labs/devtron-fe-common-lib'
 
+import DevtronBrandLogo from '@Icons/ic-devtron-brand.svg'
 import { importComponentFromFELibrary } from '@Components/common'
 import { getSSOConfigList } from '@Pages/GlobalConfigurations/Authorization/SSOLoginServices/service'
 
@@ -161,9 +162,8 @@ const Login = () => {
 
     const renderDevtronLogo = () => (
         <div className="flexbox-col dc__align-items-center bg__secondary px-36 py-32 dc__gap-20">
-            <div className="flex p-6 border__primary br-8 dc__w-fit-content bg__white">
-                <Icon name="ic-devtron" color={null} size={40} />
-            </div>
+            {/* 登录页使用乐程定稿版蓝底双链节产品图标 */}
+            <img src={DevtronBrandLogo} alt="Devtron" className="icon-dim-48" width={48} height={48} />
             <div className="flexbox-col dc__gap-4">
                 <span className="cn-9 text-center font-merriweather fs-20 fw-7 lh-1-5">Devtron</span>
                 <span className="cn-8 fs-16 fw-4 lh-1-5">Login to Devtron dashboard</span>

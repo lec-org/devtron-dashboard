@@ -9,15 +9,17 @@
  * the theme is same as the system theme.
  */
 :root {
-    /* Using the same name as in color palette to ensure this is applied when styles are loading */
+    /* 对齐 devtron 定稿产品图标蓝底与双链节配色 */
     --bg-tertiary: #f2f4f7;
-    --bg-devtron-loader: #e5f2ff;
-    --fill-devtron-loader: #3989d9;
+    --bg-devtron-loader: #2159bd;
+    --fill-devtron-loader: #f4faff;
+    --fill-devtron-loader-secondary: #86c8ff;
 
     @media (prefers-color-scheme: dark) {
         --bg-tertiary: #15161F;
-        --bg-devtron-loader: #28364c;
-        --fill-devtron-loader: #6195d2;
+        --bg-devtron-loader: #142a4b;
+        --fill-devtron-loader: #f4faff;
+        --fill-devtron-loader-secondary: #86c8ff;
     }
 }
 
