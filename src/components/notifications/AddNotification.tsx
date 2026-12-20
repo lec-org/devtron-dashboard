@@ -57,6 +57,7 @@ import Folder from '../../assets/icons/img-folder-empty.svg?react'
 import Webhook from '../../assets/icons/ic-CIWebhook.svg?react'
 import { getAddNotificationInitData, getPipelines, saveNotification, getChannelConfigs } from './notifications.service'
 import { ViewType } from '../../config'
+import { translateDisplay } from '../../i18n/display.mjs'
 import {
     multiSelectStyles,
     DropdownIndicator,
@@ -81,17 +82,18 @@ import { EVENT_ICONS, EVENT_LABEL, EVENTS } from './constants'
 
 const isEnterprise = importComponentFromFELibrary('isFELibAvailable', null, 'function')
 
+const filterOptionsMain = [
+    { type: FilterOptions.APPLICATION, label: 'application' },
+    { type: FilterOptions.PROJECT, label: 'project' },
+    { type: FilterOptions.ENVIRONMENT, label: 'environment' },
+    { type: FilterOptions.CLUSTER, label: 'cluster' },
+]
+
+const filterLabel = (type: string) => filterOptionsMain.find((option) => option.type === type)?.label ?? type
+
 export class AddNotification extends Component<AddNotificationsProps, AddNotificationState> {
-    filterOptionsMain = [
-        { value: 1, label: 'application', type: 'main' },
-        { value: 2, label: 'project', type: 'main' },
-        { value: 3, label: 'environment', type: 'main' },
-        { value: 4, label: 'cluster', type: 'main' },
-    ]
-
-    filterOptionsInner = []
-
     abortController: AbortController
+    private pipelineRequestId = 0
 
     constructor(props) {
         super(props)
@@ -132,6 +134,11 @@ export class AddNotification extends Component<AddNotificationsProps, AddNotific
         this.getInitialData()
     }
 
+    componentWillUnmount() {
+        this.abortController.abort()
+        this.pipelineRequestId++
+    }
+
     getInitialData() {
         this.getEnvTeamAndClusterData()
         getAddNotificationInitData().then((result) => {
@@ -161,42 +168,23 @@ export class AddNotification extends Component<AddNotificationsProps, AddNotific
     handleFilterTag(event): void {
         const theKeyCode = event.key
         if (theKeyCode === ' ' || theKeyCode === 'Enter') {
-            const state = { ...this.state }
-            const unsavedFilterIndex = state.appliedFilters.findIndex(
+            const appliedFilters = [...this.state.appliedFilters]
+            const unsavedFilterIndex = appliedFilters.findIndex(
                 (e) => e.type && !e.value && e.type === 'pipeline',
             )
             if (unsavedFilterIndex >= 0) {
-                state.filterInput = ''
-                state.appliedFilters[unsavedFilterIndex] = {
+                appliedFilters[unsavedFilterIndex] = {
                     type: 'pipeline',
                     label: event.target.value,
                     value: event.target.value,
                 }
-                state.view = ViewType.LOADING
-                this.setState(state, () => {
-                    getPipelines(state.appliedFilters)
-                        .then((response) => {
-                            const selectedPipelines = this.state.pipelineList.filter(
-                                (pipeline) => pipeline.checkbox.isChecked,
-                            )
-                            const newPipelines = response.result || []
-                            this.setState({
-                                view: ViewType.FORM,
-                                pipelineList: selectedPipelines.concat(newPipelines),
-                                openSelectPipeline: false,
-                            })
-                        })
-                        .catch((error) => {
-                            showError(error)
-                        })
-                })
+                this.refreshPipelines(appliedFilters)
             }
         } else if (theKeyCode === 'Backspace') {
             const unsavedFilterIndex = this.state.appliedFilters.findIndex((e) => e.type && !e.value)
             if (this.state.filterInput.length === 0 && unsavedFilterIndex >= 0) {
-                const state = { ...this.state }
-                state.appliedFilters.pop()
-                this.setState(state)
+                this.abortController.abort()
+                this.setState({ appliedFilters: this.state.appliedFilters.filter((f) => f.value), isApplistLoading: false })
             }
         }
     }
@@ -215,60 +203,47 @@ export class AddNotification extends Component<AddNotificationsProps, AddNotific
         if (this.state.openSelectPipeline) {
             appliedFilters = this.state.appliedFilters.filter((e) => e.value)
         }
-        this.setState({ appliedFilters, openSelectPipeline: !this.state.openSelectPipeline })
+        this.abortController.abort()
+        this.setState({ appliedFilters, filterInput: '', openSelectPipeline: !this.state.openSelectPipeline })
     }
 
-    selectFilterType(filter: { label: string; value: string | number; type: string }): void {
-        const state = { ...this.state }
-        const unsavedFilterIndex = state.appliedFilters.findIndex((e) => e.type && !e.value)
+    selectFilterType(filter: { label: string; value?: number; type: FilterOptions }): void {
+        this.abortController.abort()
+        const appliedFilters = [...this.state.appliedFilters]
+        const unsavedFilterIndex = appliedFilters.findIndex((e) => e.type && !e.value)
+        this.setState({ filterInput: '', isApplistLoading: false, options: { ...this.state.options, application: [] } })
         if (unsavedFilterIndex < 0) {
-            state.appliedFilters.push({ type: filter.label, value: undefined, label: undefined })
-            if (filter.label === 'pipeline') {
-                state.openSelectPipeline = false
-            }
-            this.setState(state)
+            appliedFilters.push({ type: filter.type, value: undefined, label: undefined })
+            this.setState({ appliedFilters })
         } else {
-            state.view = ViewType.LOADING
-            state.appliedFilters[unsavedFilterIndex] = filter
-            this.setState(state, () => {
-                getPipelines(state.appliedFilters)
-                    .then((response) => {
-                        const selectedPipelines = this.state.pipelineList.filter(
-                            (pipeline) => pipeline.checkbox.isChecked,
-                        )
-                        const newPipelines = response.result || []
-                        this.setState({
-                            view: ViewType.FORM,
-                            pipelineList: selectedPipelines.concat(newPipelines),
-                            openSelectPipeline: false,
-                        })
-                    })
-                    .catch((error) => {
-                        showError(error)
-                    })
-            })
+            appliedFilters[unsavedFilterIndex] = { ...filter, value: filter.value }
+            this.refreshPipelines(appliedFilters)
         }
-        this.setState({ options: { ...state.options, application: [] } })
     }
 
     clearFilter(filter: { type; label; value }) {
-        const state = { ...this.state }
-        state.appliedFilters = state.appliedFilters.filter((f) => !(f.type === filter.type && f.value === filter.value))
-        this.setState(state, () => {
-            getPipelines(state.appliedFilters)
-                .then((response) => {
-                    const selectedPipelines = this.state.pipelineList.filter((pipeline) => pipeline.checkbox.isChecked)
-                    const newPipelines = response.result || []
-                    this.setState({
-                        view: ViewType.FORM,
-                        pipelineList: selectedPipelines.concat(newPipelines),
-                        openSelectPipeline: false,
-                    })
-                })
-                .catch((error) => {
-                    showError(error)
-                })
-        })
+        this.abortController.abort()
+        this.refreshPipelines(
+            this.state.appliedFilters.filter((f) => f.value && (f.type !== filter.type || f.value !== filter.value)),
+        )
+    }
+
+    private async refreshPipelines(appliedFilters: AddNotificationState['appliedFilters']) {
+        const requestId = ++this.pipelineRequestId
+        this.setState({ appliedFilters, filterInput: '', view: ViewType.LOADING, openSelectPipeline: false })
+        try {
+            const { result } = await getPipelines(appliedFilters)
+            if (requestId !== this.pipelineRequestId) {
+                return
+            }
+            const selected = this.state.pipelineList.filter((pipeline) => pipeline.checkbox.isChecked)
+            this.setState({ view: ViewType.FORM, pipelineList: selected.concat(result || []) })
+        } catch (error) {
+            if (requestId === this.pipelineRequestId) {
+                this.setState({ view: ViewType.FORM })
+                showError(error)
+            }
+        }
     }
 
     handlePipelineEventType = (pipelineIndex: number, stage: EVENTS, rowType: NotificationPipelineType): void => {
@@ -500,32 +475,32 @@ export class AddNotification extends Component<AddNotificationsProps, AddNotific
                 const state = { ...this.state }
                 state.options.environment = [
                     {
-                        environment_name: 'All non-prod environments',
+                        environment_name: translateDisplay('All non-prod environments'),
                         // parseInt can be removed once BE supports identifiers instead
                         id: parseInt(SelectAllGroupedResourceIdentifiers.allExistingAndFutureNonProdEnvironments),
                     },
                     {
-                        environment_name: 'All prod environments',
+                        environment_name: translateDisplay('All prod environments'),
                         id: parseInt(SelectAllGroupedResourceIdentifiers.allExistingAndFutureProdEnvironments),
                     },
                     ...(environments?.result ?? []),
                 ].map((elem) => {
                     return {
-                        label: `${elem.environment_name.toLowerCase()}`,
+                        label: elem.environment_name,
                         value: elem.id,
                         type: FilterOptions.ENVIRONMENT,
                     }
                 })
                 state.options.project = (teams?.result ?? []).map((elem) => {
                     return {
-                        label: `${elem.name.toLowerCase()}`,
+                        label: elem.name,
                         value: elem.id,
                         type: FilterOptions.PROJECT,
                     }
                 })
                 state.options.cluster = (clusters?.result ?? []).map(({ name, id }) => {
                     return {
-                        label: `${name.toLowerCase()}`,
+                        label: name,
                         value: id,
                         type: FilterOptions.CLUSTER,
                     }
@@ -536,17 +511,19 @@ export class AddNotification extends Component<AddNotificationsProps, AddNotific
     }
 
     getData(text) {
-        this.setState({ isApplistLoading: true })
+        this.abortController.abort()
         if (text.length > 2) {
-            this.abortController.abort()
+            this.setState({ isApplistLoading: true, options: { ...this.state.options, application: [] } })
             this.abortController = new AbortController()
+            const { signal } = this.abortController
 
-            getAppListMin(null, { signal: this.abortController.signal }, text)
+            getAppListMin(null, { signal }, text)
                 .then((response) => {
+                    if (signal.aborted) return
                     const state = { ...this.state }
                     state.options.application = response.result.map((elem) => {
                         return {
-                            label: `${elem.name.toLowerCase()}`,
+                            label: elem.name,
                             value: elem.id,
                             type: FilterOptions.APPLICATION,
                         }
@@ -555,7 +532,7 @@ export class AddNotification extends Component<AddNotificationsProps, AddNotific
                     this.setState(state)
                 })
                 .catch((error) => {
-                    if (!getIsRequestAborted(error)) {
+                    if (!signal.aborted && !getIsRequestAborted(error)) {
                         showError(error)
                         this.setState({ isApplistLoading: false })
                     }
@@ -574,26 +551,13 @@ export class AddNotification extends Component<AddNotificationsProps, AddNotific
 
     renderSelectPipelines() {
         const unsavedFilter = this.state.appliedFilters.find((e) => e.type && !e.value)
-        let options = this.filterOptionsMain
+        let options: { type: FilterOptions; label: string; value?: number }[] = filterOptionsMain
         if (unsavedFilter) {
             const input = this.state.filterInput.toLowerCase()
-            if (unsavedFilter.type === FilterOptions.ENVIRONMENT) {
-                options =
-                    input.length === 0
-                        ? this.state.options.environment
-                        : this.state.options.environment.filter((filter) => filter.label.indexOf(input) >= 0)
-            } else if (unsavedFilter.type === FilterOptions.PROJECT) {
-                options =
-                    input.length === 0
-                        ? this.state.options.project
-                        : this.state.options.project.filter((filter) => filter.label.indexOf(input) >= 0)
-            } else if (unsavedFilter.type === FilterOptions.CLUSTER) {
-                options =
-                    input.length === 0
-                        ? this.state.options.cluster
-                        : this.state.options.cluster.filter((filter) => filter.label.indexOf(input) >= 0)
-            } else {
+            if (unsavedFilter.type === FilterOptions.APPLICATION) {
                 options = input.length <= 2 ? [] : this.state.options.application
+            } else {
+                options = this.state.options[unsavedFilter.type].filter((filter) => filter.label.toLowerCase().includes(input))
             }
         }
 
@@ -609,19 +573,22 @@ export class AddNotification extends Component<AddNotificationsProps, AddNotific
                         .filter((p) => p.value)
                         .map((p) => {
                             return (
-                                <span key={p.label} className="dc__devtron-tag m-2">
-                                    {`${p.type}:${' '}${p.label}`}
+                                <span key={`${p.type}:${p.value}`} className="dc__devtron-tag m-2">
+                                    {`${filterLabel(p.type)}: ${p.label}`}
                                     <button
                                         type="button"
                                         className="dc__transparent ml-5"
-                                        onClick={(event) => this.clearFilter(p)}
+                                        onClick={(event) => {
+                                            event.stopPropagation()
+                                            this.clearFilter(p)
+                                        }}
                                     >
                                         <i className="fa fa-times-circle" aria-hidden="true" />
                                     </button>
                                 </span>
                             )
                         })}
-                    {unsavedFilter ? `${unsavedFilter.type}: ` : ''}
+                    {unsavedFilter ? `${filterLabel(unsavedFilter.type)}: ` : ''}
                     {unsavedFilter ? (
                         <input
                             data-testid="add-notification-select-pipeline-input"
@@ -654,9 +621,9 @@ export class AddNotification extends Component<AddNotificationsProps, AddNotific
                             {options.map((o) => {
                                 return (
                                     <div
-                                        data-testid={`add-notification-select-pipeline-filter-${o.label}`}
+                                        data-testid={`add-notification-select-pipeline-filter-${unsavedFilter ? o.label : o.type}`}
                                         className="pipeline-filter__option"
-                                        key={o.label}
+                                        key={`${o.type}:${o.value}`}
                                         onClick={() => {
                                             this.selectFilterType(o)
                                         }}
@@ -753,7 +720,7 @@ export class AddNotification extends Component<AddNotificationsProps, AddNotific
                                                     {row.appliedFilters.map((e) => {
                                                         return (
                                                             <span key={e.type + e.name} className="dc__devtron-tag m-2">
-                                                                {e?.type}: {e?.name}
+                                                                {filterLabel(e.type)}: {e.name}
                                                             </span>
                                                         )
                                                     })}

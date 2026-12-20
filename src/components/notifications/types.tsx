@@ -379,7 +379,7 @@ export enum FilterOptions {
 interface BaseOptionsType {
     value: number
     label: string
-    type: string
+    type: FilterOptions
 }
 interface Options {
     environment: BaseOptionsType[]
