@@ -58,5 +58,6 @@ scripts/*
 !scripts/chinese-copy.mjs
 !scripts/chinese-copy-plugin.mjs
 !scripts/chinese-copy.test.mjs
+!scripts/localized-flows.test.mjs
 !scripts/check-chinese.mjs
 !scripts/lec-profile-avatar-plugin.mjs
