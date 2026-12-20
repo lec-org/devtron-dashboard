@@ -38,7 +38,6 @@ const GenerateModal = ({
     hideApiToken = false,
 }: GenerateTokenModalType) => {
     const [copyToClipboardPromise, setCopyToClipboardPromise] = useState<ReturnType<typeof copyToClipboard>>(null)
-    const modelType = isRegenerationModal ? 'Regenerated' : 'Generated'
     const handleCloseButton = () => {
         close()
         reload()
@@ -58,7 +57,7 @@ const GenerateModal = ({
             onClose={handleCloseButton}
             onEscape={handleCloseButton}
         >
-            <GenericModal.Header title={`API Token ${modelType}`} />
+            <GenericModal.Header title={isRegenerationModal ? 'API Token Regenerated' : 'API Token Generated'} />
             <GenericModal.Body>
                 <div className="flexbox-col dc__gap-20 p-20">
                     <div className="flexbox-col dc__gap-4">

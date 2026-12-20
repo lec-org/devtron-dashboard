@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { InfoBlock, Progressing, showError, VisibleModal } from '@devtron-labs/devtron-fe-common-lib'
 
 import Close from '../../../../assets/icons/ic-close.svg?react'
 import Warn from '../../../../assets/icons/ic-warning.svg?react'
 import { RegenerateModalType, TokenResponseType } from './apiToken.type'
-import { getDateInMilliseconds } from './apiToken.utils'
+import { getTokenExpirationInMs } from './apiToken.utils'
 import ExpirationDate from './ExpirationDate'
 import GenerateActionButton from './GenerateActionButton'
 import GenerateModal from './GenerateModal'
@@ -44,31 +44,20 @@ const RegeneratedModal = ({
         value: 30,
     })
     const [tokenResponse, setTokenResponse] = useState<TokenResponseType>()
-    const [regeneratedExpireAtInMs, setRegeneratedExpireAtInMs] = useState<number>(
-        getDateInMilliseconds(selectedExpirationDate.value),
-    )
+    const expirationValue = selectedExpirationDate?.value
+    const expireAtInMs = useMemo(() => getTokenExpirationInMs(expirationValue), [expirationValue])
     const [invalidCustomDate, setInvalidCustomDate] = useState(false)
 
     const onChangeSelectFormData: ExpirationDateProps['onChangeSelectFormData'] = (selectedOption) => {
-        const parsedMilliseconds = selectedOption.value === 0 ? 0 : getDateInMilliseconds(selectedOption.value)
-
-        setRegeneratedExpireAtInMs(
-            typeof selectedOption.value === 'number' ? parsedMilliseconds : selectedOption.value.valueOf(),
-        )
         setSelectedExpirationDate(selectedOption)
-
-        if (selectedOption.label === 'Custom' && invalidCustomDate) {
-            setInvalidCustomDate(false)
+        if (selectedOption?.value instanceof Date) {
+            setCustomDate(selectedOption.value)
         }
+        setInvalidCustomDate(false)
     }
 
     const handleDatesChange = (date: Date): void => {
-        setCustomDate(date)
-        setRegeneratedExpireAtInMs(date.valueOf())
-
-        if (invalidCustomDate) {
-            setInvalidCustomDate(false)
-        }
+        onChangeSelectFormData({ ...selectedExpirationDate, value: date ?? new Date(NaN) })
     }
 
     const renderModalHeader = () => (
@@ -83,7 +72,7 @@ const RegeneratedModal = ({
     )
 
     const handleRegenrateToken = async () => {
-        if (selectedExpirationDate.label === 'Custom' && !customDate) {
+        if (expireAtInMs === undefined) {
             setInvalidCustomDate(true)
             return
         }
@@ -92,7 +81,7 @@ const RegeneratedModal = ({
         try {
             const payload = {
                 description: editData.description,
-                expireAtInMs: regeneratedExpireAtInMs,
+                expireAtInMs,
             }
 
             const { result } = await updateGeneratedAPIToken(payload, editData.id)
@@ -136,12 +125,13 @@ const RegeneratedModal = ({
                     <div className="mt-20 mb-20">
                         <ExpirationDate
                             selectedExpirationDate={selectedExpirationDate}
+                            expireAtInMs={expireAtInMs}
                             onChangeSelectFormData={onChangeSelectFormData}
                             handleDatesChange={handleDatesChange}
                             customDate={customDate}
                         />
                     </div>
-                    {selectedExpirationDate.label === 'Custom' && invalidCustomDate && (
+                    {invalidCustomDate && (
                         <span className="form__error flexbox-imp flex-align-center">
                             <Warn className="form__icon--error icon-dim-16 mr-4" />
                             {/* eslint-disable-next-line react/no-unescaped-entities */}

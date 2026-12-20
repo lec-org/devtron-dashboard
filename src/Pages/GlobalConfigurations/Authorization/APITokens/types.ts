@@ -4,6 +4,7 @@ export type ExpirationDateSelectOptionType = SelectPickerOptionType<number | Dat
 
 export interface ExpirationDateProps {
     selectedExpirationDate: ExpirationDateSelectOptionType
+    expireAtInMs?: number
     onChangeSelectFormData: (value: ExpirationDateSelectOptionType) => void
     handleDatesChange: (date: Date) => void
     customDate: Date

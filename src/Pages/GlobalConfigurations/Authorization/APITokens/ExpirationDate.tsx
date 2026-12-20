@@ -25,11 +25,12 @@ import {
     SelectPicker,
 } from '@devtron-labs/devtron-fe-common-lib'
 
-import { getDateInMilliseconds, getOptions } from './apiToken.utils'
+import { getOptions, getTokenExpirationInMs } from './apiToken.utils'
 import { ExpirationDateProps } from './types'
 
 const ExpirationDate = ({
     selectedExpirationDate,
+    expireAtInMs = getTokenExpirationInMs(selectedExpirationDate?.value),
     onChangeSelectFormData,
     handleDatesChange,
     customDate,
@@ -49,27 +50,25 @@ const ExpirationDate = ({
                 />
             </div>
 
-            {selectedExpirationDate.label !== 'Custom' && selectedExpirationDate.label !== 'No expiration' && (
+            {typeof selectedExpirationDate?.value === 'number' && expireAtInMs > 0 && (
                 <span className="fs-13 fw-4 cn-9">
                     <span>This token will expire on</span>&nbsp;
-                    {moment(getDateInMilliseconds(selectedExpirationDate.value)).format(
-                        DATE_TIME_FORMATS.DD_MMM_YYYY_HH_MM,
-                    )}
+                    {moment(expireAtInMs).format(DATE_TIME_FORMATS.DD_MMM_YYYY_HH_MM)}
                 </span>
             )}
-            {selectedExpirationDate.label === 'No expiration' && (
+            {selectedExpirationDate?.value === 0 && (
                 <span className="ml-16 fs-13 fw-4 cn-9">The token will never expire!</span>
             )}
-            {selectedExpirationDate.label === 'Custom' && (
+            {selectedExpirationDate?.value instanceof Date && (
                 <DateTimePicker
                     id="expiration-date-picker"
-                    date={customDate}
+                    date={expireAtInMs === undefined ? undefined : selectedExpirationDate.value}
                     onChange={handleDatesChange}
                     isTodayBlocked
                 />
             )}
         </div>
-        {selectedExpirationDate.label === 'No expiration' && (
+        {selectedExpirationDate?.value === 0 && (
             <div className="mt-16">
                 <InfoBlock
                     variant="warning"
