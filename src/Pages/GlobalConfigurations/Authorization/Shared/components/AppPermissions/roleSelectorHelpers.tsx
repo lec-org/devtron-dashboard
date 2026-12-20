@@ -36,13 +36,11 @@ export const MANGER_ROLE_DEPRECATION_WARNING = importComponentFromFELibrary(
     'function',
 )
 
-export const renderRoleInfoTippy = (label: string, description: string) => (
+export const renderRoleInfoTippy = (label: string, description: string, isManager = false) => (
     <div className="flexbox-col fs-12 lh-18">
         <span className="fw-6">{label}</span>
         <p className="fw-4 mb-0">{description}</p>
-        {MANGER_ROLE_DEPRECATION_WARNING && label === 'Manager' && (
-            <p className="mt-10">{MANGER_ROLE_DEPRECATION_WARNING}</p>
-        )}
+        {MANGER_ROLE_DEPRECATION_WARNING && isManager && <p className="mt-10">{MANGER_ROLE_DEPRECATION_WARNING}</p>}
     </div>
 )
 
@@ -55,12 +53,12 @@ const RoleSelectorGroupHeader = ({ label, showToggle, toggleSelected, onChange }
 
 export const renderGroup = ({ props, baseRoleValue, toggleConfig }: RoleSelectorGroupParams) => {
     const { children, data } = props
-    const { label } = data
+    const { groupId } = data
 
-    if (label === 'Additional role')
+    if (groupId === 'additionalRoles')
         return toggleConfig.baseRole && <components.Group {...props}>{children}</components.Group>
 
-    if (label === 'Base Role') {
+    if (groupId === 'baseRole') {
         return (
             <components.Group {...props}>
                 {toggleConfig.baseRole && (
@@ -91,10 +89,10 @@ export const renderGroupHeading = ({
     toggleAccessManagerRoles,
 }: RoleSelectorGroupHeadingParams) => {
     const { data } = props
-    const { label } = data
+    const { groupId, label } = data
     const { baseRole, accessManagerRoles } = toggleConfig
 
-    if (label === 'Additional role') {
+    if (groupId === 'additionalRoles') {
         return (
             <components.GroupHeading {...props} className="pt-4-imp">
                 <div className="px-8 py-4 fs-12 lh-20 fw-6">{label}</div>
@@ -102,7 +100,7 @@ export const renderGroupHeading = ({
         )
     }
 
-    if (label === 'Base Role') {
+    if (groupId === 'baseRole') {
         return (
             <components.GroupHeading {...props}>
                 <RoleSelectorGroupHeader

@@ -35,7 +35,7 @@ import { useAuthorizationContext } from '@Pages/GlobalConfigurations/Authorizati
 import { usePermissionConfiguration } from '../PermissionConfigurationForm'
 import { ACCESS_ROLE_OPTIONS_CONTAINER_ID } from './constants'
 import { renderGroup, renderGroupHeading, renderOption, renderRoleInfoTippy } from './roleSelectorHelpers'
-import { RoleSelectorProps, RoleSelectorToggleConfig } from './types'
+import { RoleGroup, RoleSelectorProps, RoleSelectorToggleConfig } from './types'
 import { getDefaultRolesToggleConfig, getRoleOptions, getRoleSelectorStyles, getSelectedRolesText } from './utils'
 
 import './roleSelectorStyles.scss'
@@ -94,9 +94,9 @@ const RoleSelector = ({ permission, handleUpdateDirectPermissionRoleConfig }: Ro
             )?.roleDisplayName || ''
 
         return getSelectedRolesText(baseRole, roleConfig, allowManageAllAccess)
-    }, [roleConfig, allowManageAllAccess])
+    }, [roleConfig, allowManageAllAccess, customRoles, accessType])
 
-    const GroupHeading = (props: GroupHeadingProps) =>
+    const GroupHeading = (props: GroupHeadingProps<RoleSelectorOptionType, true, RoleGroup>) =>
         renderGroupHeading({
             props,
             toggleConfig,
@@ -105,14 +105,14 @@ const RoleSelector = ({ permission, handleUpdateDirectPermissionRoleConfig }: Ro
             showToggle: isLoggedInUserSuperAdmin && accessType === ACCESS_TYPE_MAP.DEVTRON_APPS,
         })
 
-    const Group = (props: GroupProps) =>
+    const Group = (props: GroupProps<RoleSelectorOptionType, true, RoleGroup>) =>
         renderGroup({
             props,
             baseRoleValue: roleConfig.baseRole,
             toggleConfig,
         })
 
-    const Option = (props: OptionProps<RoleSelectorOptionType>) =>
+    const Option = (props: OptionProps<RoleSelectorOptionType, true, RoleGroup>) =>
         renderOption({ props, roleConfig, handleUpdateDirectPermissionRoleConfig })
 
     const groupedOptions = useMemo(
@@ -138,7 +138,7 @@ const RoleSelector = ({ permission, handleUpdateDirectPermissionRoleConfig }: Ro
 
         return (
             <Tooltip
-                content={renderRoleInfoTippy(label as string, description as string)}
+                content={renderRoleInfoTippy(label as string, description as string, value === ActionTypes.MANAGER)}
                 alwaysShowTippyOnHover
                 placement="left"
             >
@@ -170,7 +170,7 @@ const RoleSelector = ({ permission, handleUpdateDirectPermissionRoleConfig }: Ro
 
     return (
         <div className="flexbox-col dc__gap-4">
-            <Select<RoleSelectorOptionType, true>
+            <Select<RoleSelectorOptionType, true, RoleGroup>
                 formatOptionLabel={formatOptionLabel}
                 options={groupedOptions}
                 components={{
