@@ -60,7 +60,6 @@ import UsersIcon from '@Icons/ic-users.svg?react'
 import { withGlobalConfiguration } from '../../../../components/globalConfigurations/GlobalConfigurationProvider'
 import { HEADER_TEXT, SWITCH_ITEM_SEGMENTS, SwitchItemValues, ViewType } from '../../../../config'
 import { AutoAssignToggleTile, getAuthorizationGlobalConfig, UserPermissionConfirmationModal } from './AutoAssign'
-import { LecSSOStatus } from './LecSSOStatus'
 import {
     AUTHORIZATION_CONFIG_TYPES,
     autoAssignPermissionsFlowActiveProviders,
@@ -69,6 +68,7 @@ import {
     ssoProviderToDisplayNameMap,
     SsoSecretsToHide,
 } from './constants'
+import { LecSSOStatus } from './LecSSOStatus'
 import sample from './sampleSSOConfig.json'
 import { createSSOList, getSSOConfig, getSSOConfigList, updateSSOList } from './service'
 import { OIDCType, SSOConfigType, SSOLoginProps, SSOLoginState, SSOLoginTabType } from './ssoConfig.types'

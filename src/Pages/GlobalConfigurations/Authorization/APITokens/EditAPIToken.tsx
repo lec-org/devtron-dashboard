@@ -89,7 +89,7 @@ const EditAPIToken = ({
     const { serverMode } = useMainContext()
     const [loader, setLoader] = useState(false)
 
-    const [customDate, setCustomDate] = useState<Date>(dayjs().add(1, 'day').toDate())
+    const [customDate, setCustomDate] = useState<Date>(() => dayjs().add(1, 'day').startOf('day').toDate())
     const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false)
     const [invalidDescription, setInvalidDescription] = useState(false)
 

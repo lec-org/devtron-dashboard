@@ -45,7 +45,7 @@ const GenerateActionButton = ({
             onClick={onSave}
             disabled={loader || disabled}
             isLoading={loader}
-            dataTestId={buttonText.toLowerCase().replace(' ', '-')}
+            dataTestId={regenerateButton ? 'regenerate-token' : 'generate-token'}
         >
             {buttonText}
         </ButtonWithLoader>

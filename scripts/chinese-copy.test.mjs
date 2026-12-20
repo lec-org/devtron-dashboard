@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import ts from 'typescript'
-import { entries, localize } from './chinese-copy.mjs'
+import { displayComparisons, entries, localize } from './chinese-copy.mjs'
 import { translateDisplay } from '../src/i18n/display.mjs'
 
 const catalog = {
@@ -32,11 +32,8 @@ test('翻译 JSX 文本、属性、模板片段和组件库编译产物', () => 
         ),
     )
     assert.ok(localize('jsx("Create", {children: "Create"})', 'shared.js', catalog).includes('jsx("Create",'))
-    assert.ok(
-        localize('jsx("p", {children: [entry.quote, "!"]})', 'shared.js', catalog).includes(
-            '__lecDisplay(entry.quote)',
-        ),
-    )
+    const quote = 'jsx("p", {children: [entry.quote, "!"]})'
+    assert.equal(localize(quote, 'shared.js', catalog), quote)
 })
 
 test('状态值、比较、路由、CSS、资源名称和代码样例保留原值', () => {
@@ -56,7 +53,7 @@ test('状态值、比较、路由、CSS、资源名称和代码样例保留原�
     ])
         assert.ok(result.includes(original), original)
     assert.ok(result.includes('label: "创建"'))
-    assert.ok(result.includes('__lecDisplay(status'))
+    assert.ok(result.includes("status === 'Ready' ? label : status"))
     assert.ok(!entries('const x = {containerClass: "flexbox flex-grow-1", d: "M10 20 L30 40"}', 'x.js').length)
     const request = 'post(url, {content: form.text, description: form.description, message: status})'
     assert.equal(localize(request, 'service.ts', catalog), request)
@@ -79,7 +76,7 @@ test('动态显示支持变量，未知资源与非文本节点保持原样', ()
         catalog,
     )
     assert.ok(result.includes('title={__lecDisplay(labels.CREATE)}'))
-    assert.ok(result.includes('text={__lecDisplay(ready ? labels.READY : labels.CREATE)}'))
+    assert.ok(result.includes('text={ready ? __lecDisplay(labels.READY) : __lecDisplay(labels.CREATE)}'))
     assert.equal(translateDisplay('Create'), '创建')
     assert.equal(translateDisplay('my-production-app'), 'my-production-app')
     assert.equal(translateDisplay('constructor'), 'constructor')
@@ -90,6 +87,51 @@ test('动态显示支持变量，未知资源与非文本节点保持原样', ()
             '__lecDisplay(getThemePreferenceText(theme))',
         ),
     )
+})
+
+test('输入、剪贴板、编辑器及动态资源数据不经过词典，静态提示仍可翻译', () => {
+    const data = `const View = () => <>
+        <SearchBar initialSearchText={query} />
+        <ClipboardButton content={labels.CREATE} />
+        <ClipboardButton content="Create" />
+        <EditableTextArea initialText={description} />
+        <ChartValuesEditor valuesText={yaml} defaultValuesText="Create" />
+        <CodeEditor text={labels.CREATE}>Create</CodeEditor>
+        <p>{commitMessage}{row.slackChannel}{item.label}{name || label}</p>
+        <span title={row.name}>{getResource('Create')}{map['Create']}</span>
+        <textarea>{labels.CREATE}</textarea>
+    </>`
+    assert.equal(localize(data, 'data.tsx', catalog), data)
+    const shared = `jsx(ClipboardButton, {content: labels.CREATE}); jsx(SearchBar, {initialSearchText: 'Create'});
+        jsx(CodeEditor, {text: 'Create'}); jsx('code', {children: labels.CREATE}); jsx('span', {children: row.label})`
+    assert.equal(localize(shared, 'shared.js', catalog), shared)
+    const ui = localize('<SearchBar placeholder="Create" initialSearchText="Create" />', 'ui.tsx', catalog)
+    assert.match(ui, /placeholder=\{"创建"\} initialSearchText="Create"/)
+    const mixed = localize('<p>{ok ? labels.CREATE : item.name}</p>', 'ui.tsx', catalog)
+    assert.ok(mixed.includes('ok ? __lecDisplay(labels.CREATE) : item.name'))
+})
+
+test('请求载荷、筛选标识和资源名保持原值', () => {
+    const request = `const payload = {label: 'Create', description: 'Create'};
+        post(url, {message: 'Create', title: 'Create'}); fetch(url, {body: JSON.stringify({text: 'Create'})});
+        const query = {filter: 'Create', value: 'Ready', type: 'Create'}`
+    assert.equal(localize(request, 'service.ts', catalog), request)
+})
+
+test('跨文件检测展示字段的正反比较、解构变量和 switch 分支', () => {
+    const source = ts.createSourceFile(
+        'logic.ts',
+        `if ('Create' === item.label || title !== 'Ready') save();
+        switch (item.text) { case 'Create': break } if (item.value === 'Ready') save()`,
+        ts.ScriptTarget.Latest,
+        true,
+    )
+    assert.deepEqual(
+        displayComparisons(source).map(({ key }) => key),
+        ['label:Create', 'title:Ready', 'text:Create'],
+    )
+    const [copy] = entries(`const group = {label: 'Create'}`, 'options.ts')
+    assert.equal(`${copy.field}:${copy.text}`, displayComparisons(source)[0].key)
 })
 
 test('共享包的独立日期库使用中文相对时间，普通数据对象不变', () => {

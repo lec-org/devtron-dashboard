@@ -31,12 +31,13 @@ import { APIRoleFilter } from '@Pages/GlobalConfigurations/Authorization/types'
 
 import { createClusterEnvGroup, importComponentFromFELibrary } from '../../../../../../components/common'
 import { SELECT_ALL_VALUE, SERVER_MODE } from '../../../../../../config'
+import { translateDisplay } from '../../../../../../i18n/display.mjs'
 import {
     ALL_EXISTING_AND_FUTURE_ENVIRONMENTS_VALUE,
     DirectPermissionFieldName,
     SELECT_ROLES_PLACEHOLDER,
 } from './constants'
-import { DirectPermissionRowProps, GetRoleConfigParams, RoleSelectorToggleConfig } from './types'
+import { DirectPermissionRowProps, GetRoleConfigParams, RoleGroup, RoleSelectorToggleConfig } from './types'
 
 const getRoleConfig: (action: string, subAction: string, approver: boolean) => UserRoleConfig =
     importComponentFromFELibrary('getRoleConfig', null, 'function')
@@ -242,7 +243,12 @@ export const getDisplayTextByName = (
             0,
         ) ?? 0
 
-    const count = selectedOptionsLength === optionsLength ? 'All' : selectedOptionsLength
+    if (selectedOptionsLength === optionsLength) {
+        if (name === DirectPermissionFieldName.apps) return translateDisplay('All applications')
+        if (name === DirectPermissionFieldName.jobs) return translateDisplay('All Jobs')
+        if (name === DirectPermissionFieldName.workflow) return translateDisplay('All Workflows')
+        return translateDisplay('All environments')
+    }
 
     let Item
     if (name === DirectPermissionFieldName.apps) {
@@ -253,7 +259,7 @@ export const getDisplayTextByName = (
         Item = name
     }
 
-    return `${count} ${Item}${selectedOptionsLength !== 1 ? 's' : ''}`
+    return `${selectedOptionsLength} ${Item}${selectedOptionsLength !== 1 ? 's' : ''}`
 }
 
 export const getEnvironmentDisplayText = (
@@ -274,7 +280,7 @@ export const getEnvironmentDisplayText = (
         0,
     )
     if (selectedOptionsLength === totalEnvironments) {
-        count = 'All environments'
+        count = translateDisplay('All environments')
     } else {
         count = `${selectedOptionsLength} environment${selectedOptionsLength !== 1 ? 's' : ''}`
     }
@@ -302,10 +308,14 @@ export const getSelectedRolesText = (
     roleConfig: UserRoleConfig,
     allowManageAllAccess: boolean,
 ): string => {
-    const additionalRole = roleConfig.additionalRoles?.size > 0 ? 'Approver' : ''
-    const accessManagerRole = !allowManageAllAccess && roleConfig.accessManagerRoles.size > 0 ? 'Access manager' : ''
+    const additionalRole = roleConfig.additionalRoles?.size > 0 ? translateDisplay('Approver') : ''
+    const accessManagerRole =
+        !allowManageAllAccess && roleConfig.accessManagerRoles.size > 0 ? translateDisplay('Access manager') : ''
 
-    return [baseRole, additionalRole, accessManagerRole].filter(Boolean).join(', ') || SELECT_ROLES_PLACEHOLDER
+    return (
+        [translateDisplay(baseRole), additionalRole, accessManagerRole].filter(Boolean).join(', ') ||
+        translateDisplay(SELECT_ROLES_PLACEHOLDER)
+    )
 }
 
 export const getDefaultRolesToggleConfig = (roleConfig: UserRoleConfig): RoleSelectorToggleConfig => ({
@@ -318,7 +328,7 @@ export const getRoleOptions = ({
     accessType,
     showAccessRoles,
     showDeploymentApproverRole,
-}: GetRoleConfigParams): Options<GroupBase<RoleSelectorOptionType>> => {
+}: GetRoleConfigParams): Options<RoleGroup> => {
     const baseRoles: RoleSelectorOptionType[] = customRoles
         .filter(
             (role) =>
@@ -326,34 +336,28 @@ export const getRoleOptions = ({
                 (ALLOWED_ADDITIONAL_ROLES_MAP ? !ALLOWED_ADDITIONAL_ROLES_MAP[role.roleName] : true),
         )
         .map((role) => ({
-            label: role.roleDisplayName,
+            label: translateDisplay(role.roleDisplayName),
             value: role.roleName,
             description: role.roleDescription,
             roleType: 'baseRole',
         }))
 
-    return [
-        {
-            label: 'Base Role',
-            options: baseRoles,
-        },
-        ...(getAdditionalRolesAccordingToAccess
-            ? [
-                  {
-                      label: 'Additional role',
-                      options: getAdditionalRolesAccordingToAccess(customRoles, accessType, showDeploymentApproverRole),
-                  },
-              ]
-            : []),
-        ...(getAccessManagerRoles && showAccessRoles && accessType === ACCESS_TYPE_MAP.DEVTRON_APPS
-            ? [
-                  {
-                      label: 'Access Manager',
-                      options: getAccessManagerRoles(customRoles),
-                  },
-              ]
-            : []),
-    ]
+    const groups: RoleGroup[] = [{ groupId: 'baseRole', label: 'Base Role', options: baseRoles }]
+    if (getAdditionalRolesAccordingToAccess) {
+        groups.push({
+            groupId: 'additionalRoles',
+            label: 'Additional role',
+            options: getAdditionalRolesAccordingToAccess(customRoles, accessType, showDeploymentApproverRole),
+        })
+    }
+    if (getAccessManagerRoles && showAccessRoles && accessType === ACCESS_TYPE_MAP.DEVTRON_APPS) {
+        groups.push({
+            groupId: 'accessManagerRoles',
+            label: 'Access Manager',
+            options: getAccessManagerRoles(customRoles),
+        })
+    }
+    return groups
 }
 
 const commonSelectStyles = getCommonSelectStyle()
@@ -433,6 +437,9 @@ export const getRoleSelectorStyles = (error?: boolean) => ({
     }),
     placeholder: (base, state) => ({
         ...commonSelectStyles.placeholder(base, state),
-        color: state.isDisabled || state.children === SELECT_ROLES_PLACEHOLDER ? 'var(--N500)' : 'var(--N900)',
+        color:
+            state.isDisabled || state.children === translateDisplay(SELECT_ROLES_PLACEHOLDER)
+                ? 'var(--N500)'
+                : 'var(--N900)',
     }),
 })

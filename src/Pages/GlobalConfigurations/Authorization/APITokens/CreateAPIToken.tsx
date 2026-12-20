@@ -16,7 +16,7 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable jsx-a11y/label-has-associated-control */
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import dayjs from 'dayjs'
 
@@ -44,7 +44,7 @@ import {
 } from '../Shared/components/PermissionConfigurationForm'
 import { createUserPermissionPayload, validateDirectPermissionForm } from '../utils'
 import { FormType, GenerateTokenType, TokenResponseType } from './apiToken.type'
-import { getDateInMilliseconds } from './apiToken.utils'
+import { getTokenExpirationInMs } from './apiToken.utils'
 import ExpirationDate from './ExpirationDate'
 import GenerateActionButton from './GenerateActionButton'
 import GenerateModal from './GenerateModal'
@@ -53,6 +53,7 @@ import { ExpirationDateSelectOptionType } from './types'
 import { ValidationRules } from './validationRules'
 
 const showStatus = !!importComponentFromFELibrary('StatusHeaderCell', null, 'function')
+const DUPLICATE_RESOURCE_CODE = '11007'
 
 export const renderQuestionwithTippy = () => (
     <InfoIconTippy
@@ -78,7 +79,6 @@ const CreateAPIToken = ({
     const [formData, setFormData] = useState<FormType>({
         name: '',
         description: '',
-        expireAtInMs: selectedExpirationDate ? getDateInMilliseconds(selectedExpirationDate.value) : undefined,
     })
     const [formDataErrorObj, setFormDataErrorObj] = useState<{
         invalidName: boolean
@@ -103,7 +103,11 @@ const CreateAPIToken = ({
         isSaveDisabled,
         allowManageAllAccess,
     } = usePermissionConfiguration()
-    const [customDate, setCustomDate] = useState<Date>(dayjs().add(1, 'day').toDate())
+    const expirationValue = selectedExpirationDate?.value
+    const expireAtInMs = useMemo(() => getTokenExpirationInMs(expirationValue), [expirationValue])
+    const [customDate, setCustomDate] = useState<Date>(() =>
+        expirationValue instanceof Date ? expirationValue : dayjs().add(1, 'day').startOf('day').toDate(),
+    )
     const [tokenResponse, setTokenResponse] = useState<TokenResponseType>({
         success: false,
         token: '',
@@ -147,36 +151,20 @@ const CreateAPIToken = ({
         }
     }
 
-    const onCustomDateChange = (date: Date) => {
-        setCustomDate(date)
-        setFormData({
-            ...formData,
-            expireAtInMs: date.valueOf(),
-            dateType: 'Custom',
-        })
-
-        if (formDataErrorObj.invalidCustomDate) {
-            setFormDataErrorObj({
-                ...formDataErrorObj,
-                invalidCustomDate: false,
-            })
-        }
-    }
-
     const redirectToTokenList = () => {
         navigate('../list')
     }
 
     const onChangeSelectFormData = (selectedOption: ExpirationDateSelectOptionType) => {
         setSelectedExpirationDate(selectedOption)
-        const parsedMilliseconds = selectedOption.value === 0 ? 0 : getDateInMilliseconds(selectedOption.value)
+        if (selectedOption?.value instanceof Date) {
+            setCustomDate(selectedOption.value)
+        }
+        setFormDataErrorObj((prev) => ({ ...prev, invalidCustomDate: false }))
+    }
 
-        setFormData({
-            ...formData,
-            expireAtInMs:
-                typeof selectedOption.value === 'number' ? parsedMilliseconds : selectedOption.value.valueOf(),
-            dateType: selectedOption.label as string,
-        })
+    const onCustomDateChange = (date: Date) => {
+        onChangeSelectFormData({ ...selectedExpirationDate, value: date ?? new Date(NaN) })
     }
 
     const handleGenerateAPIToken = async () => {
@@ -186,12 +174,11 @@ const CreateAPIToken = ({
 
         const nameValidation = validationRules.name(formData.name)
         const descriptionValidation = validationRules.description(formData.description)
-        const noCustomDate = formData.dateType === 'Custom' && !customDate
-        if (!nameValidation.isValid || noCustomDate || !descriptionValidation.isValid) {
+        if (!nameValidation.isValid || expireAtInMs === undefined || !descriptionValidation.isValid) {
             setFormDataErrorObj({
                 invalidName: !nameValidation.isValid,
                 invalidNameMessage: nameValidation.message,
-                invalidCustomDate: noCustomDate,
+                invalidCustomDate: expireAtInMs === undefined,
                 invalidDescription: !descriptionValidation.isValid,
                 invalidDescriptionMessage: descriptionValidation.message,
             })
@@ -209,7 +196,7 @@ const CreateAPIToken = ({
             const payload = {
                 name: formData.name,
                 description: formData.description,
-                expireAtInMs: formData.expireAtInMs,
+                expireAtInMs,
             }
 
             const { result } = await createGeneratedAPIToken(payload)
@@ -239,16 +226,12 @@ const CreateAPIToken = ({
         } catch (err) {
             showError(err)
             if (err instanceof ServerErrors && Array.isArray(err.errors)) {
-                const _invalidNameErr = err.errors[0]
-                if (
-                    /please use another name|请使用其他名称/.test(
-                        `${_invalidNameErr.internalMessage ?? ''} ${_invalidNameErr.userMessage ?? ''}`,
-                    )
-                ) {
+                const duplicateName = err.errors.find((error) => String(error.code) === DUPLICATE_RESOURCE_CODE)
+                if (duplicateName) {
                     setFormDataErrorObj({
                         ...formDataErrorObj,
                         invalidName: true,
-                        invalidNameMessage: _invalidNameErr.userMessage,
+                        invalidNameMessage: duplicateName.userMessage,
                     })
                 }
             }
@@ -294,12 +277,13 @@ const CreateAPIToken = ({
                         <div className="flex left">
                             <ExpirationDate
                                 selectedExpirationDate={selectedExpirationDate}
+                                expireAtInMs={expireAtInMs}
                                 onChangeSelectFormData={onChangeSelectFormData}
                                 handleDatesChange={onCustomDateChange}
                                 customDate={customDate}
                             />
                         </div>
-                        {formData.dateType === 'Custom' && formDataErrorObj.invalidCustomDate && (
+                        {formDataErrorObj.invalidCustomDate && (
                             <span className="form__error">
                                 <Error className="form__icon form__icon--error" />
                                 {/* eslint-disable-next-line react/no-unescaped-entities */}

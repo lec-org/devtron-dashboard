@@ -4,7 +4,11 @@ import { fileURLToPath } from 'node:url'
 const displayModule = fileURLToPath(new URL('../src/i18n/display.mjs', import.meta.url))
 
 const textKeys =
-    /^(children|label|title|subtitle|subTitle|description|placeholder|message|error|msg|content|tooltip|text|heading|subHeading|header|headerName|navHeading|emptyState|ariaLabel|ariaLabelPrefix|aria-label|aria-description|alt|noOptionsMessage|.*Text|.*Title|.*Description|.*Message|.*Placeholder)$/
+    /^(children|label|title|subtitle|subTitle|description|placeholder|message|error|msg|tooltip|text|heading|subHeading|header|headerName|navHeading|emptyState|ariaLabel|ariaLabelPrefix|aria-label|aria-description|alt|noOptionsMessage|buttonText|helperText|infoText|actionText|linkText|confirmText|cancelText|submitText|emptyStateText|errorText|tooltipText|errorMessage|successMessage|warningMessage|emptyMessage|modalTitle|pageTitle|sectionTitle|searchPlaceholder)$/
+const dataComponents =
+    /^(?:ClipboardButton|SearchBar|EditableTextArea|ChartValuesEditor|CodeEditor|YamlEditor|MonacoEditor|textarea)$/i
+const hintKeys = /^(?:placeholder|searchPlaceholder|aria-label|aria-description|ariaLabel|tooltip|title|label)$/
+const jsxFactory = /\b(?:jsx|jsxs|createElement)\b/
 const forbiddenKeys =
     /^(.*Class(?:Name)?|class|id|key|value|name|type|path|route|href|src|url|code|command|script|pattern|data-testid|testId|d|viewBox|fill|stroke|transform|style|xmlns|role|filter|fontFamily)$/i
 export const normalize = (text) => text.replace(/\s+/g, ' ').trim()
@@ -24,15 +28,41 @@ const isCopy = (text) =>
 function keyOf(node) {
     return node?.name?.text ?? node?.name?.getText?.() ?? ''
 }
-function isComponentProps(object) {
-    while (ts.isObjectLiteralExpression(object)) {
-        const parent = object.parent
-        if (ts.isCallExpression(parent))
-            return parent.arguments[1] === object && /\b(?:jsx|jsxs|createElement)\b/.test(parent.expression.getText())
-        if (!ts.isPropertyAssignment(parent)) return false
-        object = parent.parent
+function componentName(property) {
+    if (ts.isJsxAttribute(property)) return property.parent.parent.tagName.getText().split('.').pop()
+    const call = property.parent.parent
+    if (
+        !ts.isCallExpression(call) ||
+        call.arguments[1] !== property.parent ||
+        !jsxFactory.test(call.expression.getText())
+    )
+        return null
+    const tag = call.arguments[0]
+    return ts.isStringLiteral(tag) ? tag.text : tag.getText().split('.').pop()
+}
+
+function isDisplayProp(property) {
+    const key = keyOf(property)
+    const component = componentName(property)
+    if (component && dataComponents.test(component)) return hintKeys.test(key)
+    if (key === 'content') return component === 'Tooltip' || component === 'Tippy'
+    if (!textKeys.test(key)) return false
+    if (component) return true
+    // Compiled library objects also contain parsers and data models, not just component props.
+    if (property.getSourceFile().fileName.replaceAll('\\', '/').includes('/@devtron-labs/devtron-fe-common-lib/'))
+        return false
+    for (let p = property.parent; p && !ts.isStatement(p); p = p.parent) {
+        if (
+            ts.isCallExpression(p) &&
+            /^(?:get|post|put|patch|delete|fetch|request|send|track|log|stringify)$/i.test(
+                p.expression.getText().split('.').pop(),
+            )
+        )
+            return false
+        if (ts.isPropertyAssignment(p) && /^(?:body|payload|params|data|headers|query)$/.test(keyOf(p))) return false
+        if (ts.isVariableDeclaration(p) && /(?:body|payload|params|request|headers)$/i.test(keyOf(p))) return false
     }
-    return false
+    return true
 }
 
 // 共享包内置了独立的日期库，单独覆盖其相对时间输出，避免应用语言设置无法传入。
@@ -47,18 +77,22 @@ function isRelativeTimeLiteral(node) {
 }
 function isDisplay(node) {
     for (let ancestor = node.parent, depth = 0; ancestor && depth < 9; ancestor = ancestor.parent, depth++) {
-        if (ts.isJsxElement(ancestor) && /^(style|script|pre|code)$/.test(ancestor.openingElement.tagName.getText()))
+        if (
+            ts.isJsxElement(ancestor) &&
+            /^(style|script|pre|code|textarea)$/.test(ancestor.openingElement.tagName.getText())
+        )
             return false
         if (
             ts.isCallExpression(ancestor) &&
             ancestor.arguments[0] &&
             ts.isStringLiteral(ancestor.arguments[0]) &&
-            /^(style|script|pre|code)$/.test(ancestor.arguments[0].text)
+            /^(style|script|pre|code|textarea)$/.test(ancestor.arguments[0].text)
         )
             return false
     }
-    if (ts.isJsxText(node)) return true
-    if (ts.isJsxExpression(node) && !ts.isJsxAttribute(node.parent)) return true
+    if (ts.isJsxText(node) || (ts.isJsxExpression(node) && !ts.isJsxAttribute(node.parent))) {
+        return !ts.isJsxElement(node.parent) || !dataComponents.test(node.parent.openingElement.tagName.getText())
+    }
     let current = node
     for (let depth = 0; current.parent && depth < 12; depth++, current = current.parent) {
         const parent = current.parent
@@ -66,27 +100,23 @@ function isDisplay(node) {
         if (ts.isTypeNode(parent) || ts.isImportDeclaration(parent) || ts.isExportDeclaration(parent)) return false
         if (ts.isBinaryExpression(parent) && /^(===|!==|==|!=|in)$/.test(parent.operatorToken.getText())) return false
         if (ts.isCaseClause(parent) && parent.expression === current) return false
-        if (ts.isJsxAttribute(parent)) return textKeys.test(keyOf(parent))
+        if (ts.isConditionalExpression(parent) && parent.condition === current) return false
+        if (ts.isElementAccessExpression(parent) && parent.argumentExpression === current) return false
+        if (ts.isJsxAttribute(parent)) return isDisplayProp(parent)
         if (ts.isPropertyAssignment(parent)) {
             if (parent.name === current) return false
             const key = keyOf(parent)
-            // 共享包同时包含解析器，普通对象的 text/label 不能视为界面属性。
-            if (textKeys.test(key))
-                return !node.getSourceFile().fileName.includes('/@devtron-labs/devtron-fe-common-lib/') ||
-                    isComponentProps(parent.parent)
-                    ? true
-                    : 'constant'
             if (forbiddenKeys.test(key)) return false
-            return 'constant'
+            return isDisplayProp(parent) ? true : 'constant'
         }
         if (ts.isJsxExpression(parent)) {
-            if (ts.isJsxAttribute(parent.parent)) return textKeys.test(keyOf(parent.parent))
-            return true
+            if (ts.isJsxAttribute(parent.parent)) return isDisplayProp(parent.parent)
+            return isDisplay(parent)
         }
         if (ts.isVariableDeclaration(parent) || ts.isPropertyDeclaration(parent)) return 'constant'
         if (ts.isCallExpression(parent)) {
             const callee = parent.expression
-            if (parent.arguments[0] === current && /\b(?:jsx|jsxs|createElement)\b/.test(callee.getText())) return false
+            if (parent.arguments[0] === current && jsxFactory.test(callee.getText())) return false
             const fn = ts.isIdentifier(callee)
                 ? callee.text
                 : ts.isPropertyAccessExpression(callee)
@@ -94,12 +124,8 @@ function isDisplay(node) {
                   : ''
             if (/(?:toast|showError|setError|setErrorMessage|setTitle|setDescription|alert|confirm)/i.test(fn))
                 return true
-            if (
-                /(?:get|post|put|patch|delete|fetch|request|track|analytics|console|logger|classNames|classnames|new URL|includes|startsWith|endsWith|replace|match|split|join|querySelector)/i.test(
-                    fn,
-                )
-            )
-                return false
+            // Arguments to arbitrary calls inside JSX can be lookup keys or business values.
+            if (!jsxFactory.test(callee.getText()) && fn !== 'renderRoleInfoTippy') return false
         }
         if (ts.isSourceFile(parent)) break
     }
@@ -128,13 +154,17 @@ export function entries(code, file) {
             const text = normalize(raw)
             const relativeTime = isRelativeTimeLiteral(node)
             const display = relativeTime || isDisplay(node)
-            if ((relativeTime || isCopy(text) || (display === true && /^[a-z]{2,}[.!?:]?$/.test(text))) && display)
+            if (
+                (relativeTime || isCopy(text) || (display === true && /^(?:[a-z]{2,}[.!?:]?|\d+ days)$/.test(text))) &&
+                display
+            )
                 result.push({
                     text,
                     raw,
                     start: node.getStart(source),
                     end: node.end,
                     kind: node.kind,
+                    field: ts.isPropertyAssignment(node.parent) ? keyOf(node.parent) : undefined,
                     attribute: ts.isJsxAttribute(node.parent),
                     constant: display === 'constant',
                 })
@@ -144,9 +174,31 @@ export function entries(code, file) {
     visit(source)
     return result
 }
+
+// The option list and the switch consuming it often live in different files.
+export function displayComparisons(source) {
+    const result = []
+    function record(expression, literal) {
+        if (!ts.isStringLiteralLike(literal)) return
+        const field = ts.isPropertyAccessExpression(expression) ? expression.name.text : expression.getText()
+        if (!/^(?:label|title|text)$/.test(field)) return
+        const { line } = source.getLineAndCharacterOfPosition(literal.getStart())
+        result.push({ key: `${field}:${literal.text}`, location: `${source.fileName}:${line + 1}` })
+    }
+    function visit(node) {
+        if (ts.isBinaryExpression(node) && /^(?:===|!==|==|!=)$/.test(node.operatorToken.getText())) {
+            record(node.left, node.right)
+            record(node.right, node.left)
+        }
+        if (ts.isCaseClause(node)) record(node.parent.parent.expression, node.expression)
+        ts.forEachChild(node, visit)
+    }
+    visit(source)
+    return result
+}
 export function localize(code, file, catalog) {
     const changes = entries(code, file).filter(
-        (entry) => !entry.constant && catalog[entry.text] && catalog[entry.text] !== entry.text,
+        (entry) => !entry.constant && Object.hasOwn(catalog, entry.text) && catalog[entry.text] !== entry.text,
     )
     for (const entry of changes.reverse()) {
         const leading = /^\s*/.exec(entry.raw)[0],
@@ -183,31 +235,24 @@ function localizeExpressions(code, file) {
             : ts.ScriptKind.JS
     const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, kind)
     const changes = []
-    const dataNames =
-        /^(?:name|.*Name|username|.*Version|version|.*Id|id|hash|.*Hash|commit|sha|url|.*Url|path|.*Path|namespace|code|script|value|.*Value|children)$/i
-    function containsResourceData(node) {
-        if (ts.isPropertyAccessExpression(node) && dataNames.test(node.name.text)) return true
-        if (ts.isIdentifier(node) && dataNames.test(node.text)) return true
-        return !!ts.forEachChild(node, containsResourceData)
-    }
+    // Only known UI copy sources may flow through runtime translation. A prop called
+    // `title` or `children` alone says nothing about whether its value is user data.
     function eligible(node) {
-        if (!node) return false
-        if (containsResourceData(node)) return false
-        if (ts.isIdentifier(node)) return !dataNames.test(node.text)
-        if (ts.isPropertyAccessExpression(node)) return !dataNames.test(node.name.text)
-        if (ts.isElementAccessExpression(node)) return true
-        if (ts.isTemplateExpression(node)) return true
-        if (ts.isConditionalExpression(node) || ts.isBinaryExpression(node)) return true
-        if (ts.isCallExpression(node)) {
-            if (ts.isPropertyAccessExpression(node.expression)) return eligible(node.expression.expression)
-            return (
-                !dataNames.test(node.expression.getText()) &&
-                !/(?:Name|Version|Id|Hash|URL|Path)$/.test(node.expression.getText())
+        if (ts.isIdentifier(node))
+            return /^(?:[A-Z_]+_(?:LABEL|TITLE|PLACEHOLDER|TOOLTIP|MESSAGE|TEXT)|NO_MATCHING_RESULT|TYPE_(?:3_CHARACTERS_)?TO_SEE_MATCHING_RESULTS)$/.test(
+                node.text,
             )
-        }
+        if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node))
+            return /^(?:labels|LABELS|API_COMPONENTS|[A-Z_]+_LABELS|[A-Z_]+_MESSAGES)$/.test(node.expression.getText())
+        if (ts.isCallExpression(node)) return node.expression.getText() === 'getThemePreferenceText'
         return false
     }
     function add(node) {
+        if (ts.isConditionalExpression(node)) {
+            add(node.whenTrue)
+            add(node.whenFalse)
+            return
+        }
         if (ts.isArrayLiteralExpression(node)) {
             node.elements.forEach(add)
             return
@@ -220,12 +265,8 @@ function localizeExpressions(code, file) {
             })
     }
     function visit(node) {
-        if (ts.isJsxExpression(node) && node.expression) {
-            if (ts.isJsxAttribute(node.parent)) {
-                if (textKeys.test(keyOf(node.parent))) add(node.expression)
-            } else if (isDisplay(node)) add(node.expression)
-        }
-        if (ts.isPropertyAssignment(node) && textKeys.test(keyOf(node)) && isComponentProps(node.parent))
+        if (ts.isJsxExpression(node) && node.expression && isDisplay(node) === true) add(node.expression)
+        if (ts.isPropertyAssignment(node) && componentName(node) && isDisplay(node.initializer) === true)
             add(node.initializer)
         ts.forEachChild(node, visit)
     }

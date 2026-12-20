@@ -27,5 +27,8 @@ jobs:
     - name: Install dependencies
       run: yarn install --immutable
 
+    - name: Check Chinese translations and behavior
+      run: yarn check:zh
+
     - name: Check linting issues
       run: yarn lint

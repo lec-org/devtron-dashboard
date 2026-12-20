@@ -346,6 +346,17 @@ const CollapsedList = ({
     )
 }
 
+export const RegistryClusterSummary = ({ whiteList, blackList }: { whiteList: OptionType[]; blackList: OptionType[] }) => {
+    if (blackList.some((cluster) => cluster.value === '-1') || (!whiteList.length && !blackList.length)) {
+        return <div className="fw-6">No Cluster</div>
+    }
+    if (whiteList.some((cluster) => cluster.value === '-1')) {
+        return <div className="fw-6">All Clusters</div>
+    }
+    const names = (whiteList.length ? whiteList : blackList).map((cluster) => cluster.label).join(', ')
+    return <div className="fw-6">{whiteList.length ? `Clusters: ${names}` : `Clusters except ${names}`}</div>
+}
+
 const DockerForm = ({
     isHyperionMode,
     id,
@@ -1221,22 +1232,6 @@ const DockerForm = ({
         return _ic?.label
     })
 
-    const renderRegistryCredentialText = () => {
-        if (
-            ipsConfig?.ignoredClusterIdsCsv === '-1' ||
-            ignoredClusterList.findIndex((cluster) => cluster === 'All clusters') >= 0
-        ) {
-            return <div className="fw-6">No Cluster</div>
-        }
-        if (appliedClusterList.findIndex((cluster) => cluster === 'All clusters') >= 0) {
-            return <div className="fw-6">All Clusters</div>
-        }
-        if (appliedClusterList.length > 0) {
-            return <div className="fw-6"> {`Clusters: ${appliedClusterList}`} </div>
-        }
-        return <div className="fw-6">{` Clusters except ${ignoredClusterList}`} </div>
-    }
-
     const renderRegistryCredentialsAutoInjectToClustersComponent = () => {
         if (!showManageModal) {
             return (
@@ -1257,7 +1252,7 @@ const DockerForm = ({
                             Manage
                         </div>
                     </div>
-                    {renderRegistryCredentialText()}
+                    <RegistryClusterSummary whiteList={whiteList} blackList={blackList} />
                 </div>
             )
         }

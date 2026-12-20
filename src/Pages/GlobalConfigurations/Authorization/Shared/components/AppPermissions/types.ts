@@ -103,21 +103,25 @@ export interface RoleSelectorProps {
     handleUpdateDirectPermissionRoleConfig: (updatedRoleConfig: UserRoleConfig) => void
 }
 
+export interface RoleGroup extends GroupBase<RoleSelectorOptionType> {
+    groupId: RoleSelectorOptionType['roleType']
+}
+
 export interface RoleSelectorGroupParams {
-    props: GroupProps
+    props: GroupProps<RoleSelectorOptionType, true, RoleGroup>
     baseRoleValue: string
     toggleConfig: RoleSelectorToggleConfig
 }
 
 export interface RoleSelectorGroupHeadingParams extends Pick<RoleSelectorGroupParams, 'toggleConfig'> {
-    props: GroupHeadingProps
+    props: GroupHeadingProps<RoleSelectorOptionType, true, RoleGroup>
     showToggle: boolean
     toggleBaseRole: () => void
     toggleAccessManagerRoles: () => void
 }
 
 export interface RoleSelectorOptionParams extends Pick<RoleSelectorProps, 'handleUpdateDirectPermissionRoleConfig'> {
-    props: OptionProps<RoleSelectorOptionType>
+    props: OptionProps<RoleSelectorOptionType, true, RoleGroup>
     roleConfig: UserRoleConfig
 }
 
